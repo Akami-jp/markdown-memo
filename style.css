@@ -122,3 +122,20 @@ button:focus-visible { outline: 3px solid #a7b4fa; outline-offset: 2px; }
 @media (max-height: 430px) { .header { height: 52px; min-height: 52px; } .brand-logo { height: 32px; width: 32px; } .screen-label { padding-top: 7px; padding-bottom: 2px; } }
 /* iOSキーボード表示中は保存ボタン列を隠し、ショートカットのための高さを確保 */
 .keyboard-open .file-actions { display: none; }
+
+/* Line numbers are outside the textarea. */
+.line-tools { flex: 0 0 auto; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 15px; border-bottom: 1px solid var(--line); }
+#lineInfo { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#lineJump { display: flex; align-items: center; gap: 5px; margin: 0; }
+#lineInput { width: 85px; height: 34px; min-width: 0; border: 1px solid #dce2ec; border-radius: 8px; padding: 4px 7px; font-family: inherit; font-size: 16px; color: var(--text); background: white; }
+#lineJump button { height: 34px; padding: 0 12px; border: 1px solid #ccd5f4; border-radius: 8px; background: var(--accent-soft); color: #3652b0; font-size: 13px; font-weight: 700; }
+.editor-layout { position: relative; display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; }
+#editor { width: auto; min-width: 0; padding-left: 10px; display: block; margin: 0; }
+.line-gutter { flex: 0 0 auto; width: calc(var(--line-digits, 2) * 1ch + 19px); overflow: hidden; position: relative; background: #f7f8fc; border-right: 1px solid var(--line); font: 12px/29.6px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #8791a3; user-select: none; -webkit-user-select: none; pointer-events: none; }
+#lineNumbers { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+.line-number { position: absolute; left: 0; right: 0; text-align: right; padding-right: 8px; }
+.line-number.current { color: #3652b0; background: #edf0ff; font-weight: 700; }
+#lineMirror { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; box-sizing: content-box; padding: 0; margin: 0; border: 0; -webkit-text-size-adjust: 100%; }
+#lineMirror > div { margin: 0; padding: 0; }
+@media (min-width: 720px) { .app { width: 100%; } }
+@media (max-height: 430px) { .line-tools { min-height: 38px; padding-top: 2px; padding-bottom: 2px; } }

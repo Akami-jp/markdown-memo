@@ -32,8 +32,15 @@
 
     <main class="workarea" id="workarea">
       <div class="editor-screen" id="editorScreen">
-        <label class="screen-label" for="editor">MARKDOWN EDITOR</label>
+        <div class="line-tools">
+          <span id="lineInfo" aria-label="現在の行と総行数">1 / 1 行</span>
+          <form id="lineJump" novalidate><input id="lineInput" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="行番号" aria-label="移動先の行番号"><button type="submit">移動</button></form>
+        </div>
+        <div id="editorLayout" class="editor-layout">
+          <div class="line-gutter" aria-hidden="true"><div id="lineNumbers"></div></div>
         <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="# 今日のメモ&#10;&#10;ここに文章を書いてください。&#10;下のボタンでMarkdown記法を入力できます。" aria-label="Markdown本文"></textarea>
+          <div id="lineMirror" aria-hidden="true"></div>
+        </div>
       </div>
       <section class="preview-screen" id="previewScreen" aria-label="Markdownプレビュー" hidden>
         <div class="screen-label">PREVIEW</div>

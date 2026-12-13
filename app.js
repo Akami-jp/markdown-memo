@@ -1,6 +1,6 @@
 'use strict';
 
-// MDメモ v0.1: 単一メモの試作版。本文はこの端末のlocalStorageに保存します。
+// MDメモ v0.2: 単一メモの試作版。本文はこの端末のlocalStorageに保存します。
 const STORAGE_KEY = 'md-memo-draft-v01';
 const editor = document.getElementById('editor');
 const app = document.getElementById('app');
@@ -18,10 +18,116 @@ let showingPreview = false;
 let saveTimer = null;
 let savedSelection = { start: 0, end: 0 };
 
+const lineInfo = document.getElementById('lineInfo');
+const lineInput = document.getElementById('lineInput');
+const lineNumbers = document.getElementById('lineNumbers');
+const lineMirror = document.getElementById('lineMirror');
+const editorLayout = document.getElementById('editorLayout');
+let lineStarts = [0], indexedText = null, currentLine = 0, lineOffsets = [];
+let layoutFrame = 0, layoutDirty = true, highlightedNumber = null;
+function indexLines() {
+  const text = editor.value;
+  if (indexedText === text) return;
+  indexedText = text;
+  lineStarts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === '\n') lineStarts.push(i + 1);
+  editorLayout.style.setProperty('--line-digits', Math.max(2, String(lineStarts.length).length));
+  lineInput.setCustomValidity('');
+  queueLineLayout();
+}
+function updateLineInfo() {
+  indexLines();
+  const position = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
+  let lo = 0, hi = lineStarts.length;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (lineStarts[mid] <= position) lo = mid; else hi = mid;
+  }
+  currentLine = lo;
+  lineInfo.textContent = `${(lo + 1).toLocaleString('ja-JP')} / ${lineStarts.length.toLocaleString('ja-JP')} 行`;
+  highlightCurrentLine();
+}
+function highlightCurrentLine() {
+  const next = layoutDirty ? null : lineNumbers.children[currentLine];
+  if (highlightedNumber === next) return;
+  highlightedNumber?.classList.remove('current');
+  next?.classList.add('current');
+  highlightedNumber = next;
+}
+function syncLineScroll() {
+  lineNumbers.style.transform = `translateY(${-editor.scrollTop}px)`;
+}
+function queueLineLayout() {
+  layoutDirty = true;
+  if (!layoutFrame) layoutFrame = requestAnimationFrame(() => { layoutFrame = 0; measureLines(); });
+}
+function measureLines() {
+  if (editorScreen.hidden || !editor.clientWidth) return;
+  const style = getComputedStyle(editor);
+  const px = name => parseFloat(style[name]) || 0;
+  const top = px('paddingTop');
+  const width = Math.max(1, editor.clientWidth - px('paddingLeft') - px('paddingRight'));
+  const height = px('lineHeight') || 29.6;
+  for (const property of ['fontFamily','fontSize','fontWeight','fontStyle','fontVariant','fontStretch','lineHeight','letterSpacing','wordSpacing','whiteSpace','overflowWrap','wordBreak','tabSize','direction','textIndent','textTransform','fontKerning','fontFeatureSettings','fontVariationSettings','lineBreak','hyphens']) {
+    lineMirror.style[property] = style[property];
+  }
+  lineMirror.style.width = `${width}px`;
+  const fragments = document.createDocumentFragment();
+  for (const line of indexedText.split('\n')) {
+    const row = document.createElement('div');
+    row.style.minHeight = `${height}px`;
+    row.textContent = line || '\u200b';
+    fragments.append(row);
+  }
+  lineMirror.replaceChildren(fragments);
+  const base = lineMirror.getBoundingClientRect().top;
+  lineOffsets = Array.from(lineMirror.children, row => row.getBoundingClientRect().top - base + top);
+  const numbers = document.createDocumentFragment();
+  lineOffsets.forEach((offset, i) => {
+    const number = document.createElement('div');
+    number.className = 'line-number';
+    number.style.top = `${offset}px`;
+    number.style.lineHeight = `${height}px`;
+    number.textContent = String(i + 1);
+    numbers.append(number);
+  });
+  lineNumbers.replaceChildren(numbers);
+  highlightedNumber = null;
+  layoutDirty = false;
+  highlightCurrentLine();
+  syncLineScroll();
+}
+editor.addEventListener('scroll', syncLineScroll, { passive: true });
+if ('ResizeObserver' in window) new ResizeObserver(queueLineLayout).observe(editor);
+window.addEventListener('resize', queueLineLayout);
+document.fonts?.ready.then(queueLineLayout);
+lineInput.addEventListener('input', () => lineInput.setCustomValidity(''));
+document.getElementById('lineJump').addEventListener('submit', event => {
+  event.preventDefault();
+  indexLines();
+  const raw = lineInput.value.trim();
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(n) || n < 1 || n > lineStarts.length) {
+    lineInput.setCustomValidity(`1〜${lineStarts.length}の整数を入力してください。`);
+    lineInput.reportValidity();
+    return;
+  }
+  lineInput.setCustomValidity('');
+  editor.focus({ preventScroll: true });
+  const position = lineStarts[n - 1];
+  editor.setSelectionRange(position, position);
+  updateSelection();
+  measureLines();
+  editor.scrollTop = Math.max(0, lineOffsets[n - 1] - editor.clientHeight / 3);
+  syncLineScroll();
+  lineInput.value = '';
+});
+
 function updateSelection() {
   savedSelection = { start: editor.selectionStart, end: editor.selectionEnd };
+  updateLineInfo();
 }
-['click', 'keyup', 'select', 'touchend', 'mouseup'].forEach(type => {
+['click', 'keyup', 'select', 'selectionchange', 'touchend', 'mouseup', 'focus'].forEach(type => {
   editor.addEventListener(type, updateSelection);
 });
 editor.addEventListener('input', () => {
@@ -31,7 +137,7 @@ editor.addEventListener('input', () => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 350);
 });
-function updateCounter() { counter.textContent = `${[...editor.value].length.toLocaleString('ja-JP')}文字`; }
+function updateCounter() { counter.textContent = `${[...editor.value].length.toLocaleString('ja-JP')}文字`; updateLineInfo(); }
 function saveDraft() {
   clearTimeout(saveTimer);
   try {
@@ -247,6 +353,7 @@ function togglePreview(force) {
   modeButton.setAttribute('aria-pressed', String(showingPreview));
   modeIcon.textContent = showingPreview ? '✎' : '◉';
   modeLabel.textContent = showingPreview ? '編集に戻る' : 'プレビュー';
+  if (!showingPreview) { updateLineInfo(); queueLineLayout(); }
 }
 modeButton.addEventListener('click', () => togglePreview());
 
@@ -256,6 +363,7 @@ document.getElementById('newButton').addEventListener('click', () => {
   savedSelection = { start: 0, end: 0 };
   saveDraft(); updateCounter(); togglePreview(false);
   editor.focus({ preventScroll: true });
+  editor.setSelectionRange(0, 0); editor.scrollTop = 0; updateSelection();
 });
 document.getElementById('importButton').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', async () => {
@@ -266,7 +374,7 @@ fileInput.addEventListener('change', async () => {
     editor.value = await file.text();
     savedSelection = { start: 0, end: 0 };
     saveDraft(); updateCounter(); togglePreview(false);
-    editor.setSelectionRange(0, 0);
+    editor.setSelectionRange(0, 0); editor.scrollTop = 0; updateSelection();
   } catch (e) { alert('ファイルを読み込めませんでした。'); }
   finally { fileInput.value = ''; }
 });
