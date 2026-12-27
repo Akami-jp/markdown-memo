@@ -139,3 +139,25 @@ button:focus-visible { outline: 3px solid #a7b4fa; outline-offset: 2px; }
 #lineMirror > div { margin: 0; padding: 0; }
 @media (min-width: 720px) { .app { width: 100%; } }
 @media (max-height: 430px) { .line-tools { min-height: 38px; padding-top: 2px; padding-bottom: 2px; } }
+
+/* Markdownの表はプレビュー内だけで横スクロールできるようにする。 */
+.markdown-body { min-width: 0; }
+.markdown-body .table-scroll {
+  width: 100%; max-width: 100%; overflow-x: auto;
+  -webkit-overflow-scrolling: touch; margin: 1em 0;
+}
+.markdown-body .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.markdown-body table {
+  min-width: 100%; width: max-content; border-collapse: collapse;
+  font-size: 14px; line-height: 1.6; color: var(--text);
+}
+.markdown-body th, .markdown-body td {
+  min-width: 4.5em; max-width: 18em; padding: 9px 12px;
+  border: 1px solid var(--line); vertical-align: top;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.markdown-body th { background: #edf0ff; font-weight: 700; }
+.markdown-body tbody tr:nth-child(even) { background: #f8f9fc; }
+.markdown-body .table-align-left { text-align: left; }
+.markdown-body .table-align-center { text-align: center; }
+.markdown-body .table-align-right { text-align: right; }

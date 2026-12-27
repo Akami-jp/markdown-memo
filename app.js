@@ -1,6 +1,6 @@
 'use strict';
 
-// MDメモ v0.2: 単一メモの試作版。本文はこの端末のlocalStorageに保存します。
+// MDメモ v0.3: 単一メモの試作版。本文はこの端末のlocalStorageに保存します。
 const STORAGE_KEY = 'md-memo-draft-v01';
 const editor = document.getElementById('editor');
 const app = document.getElementById('app');
@@ -280,8 +280,57 @@ function renderInline(source) {
   for (const [key, html] of tokens) result = result.replace(key, html);
   return result;
 }
+// パイプ区切りのセルを取得。先頭・末尾のパイプは省略可能。
+// エスケープされたパイプ（\|）はセル内の文字として扱う。
+function splitTableRow(source) {
+  const text = source.trim();
+  const cells = [];
+  let cell = '', hasPipe = false, startsWithPipe = false, endsWithPipe = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\' && i + 1 < text.length && (text[i + 1] === '|' || text[i + 1] === '\\')) {
+      const next = text[++i];
+      cell += next === '|' ? '|' : '\\\\';
+    } else if (ch === '|') {
+      hasPipe = true;
+      if (i === 0) startsWithPipe = true;
+      if (i === text.length - 1) endsWithPipe = true;
+      cells.push(cell.trim());
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (!hasPipe) return null;
+  cells.push(cell.trim());
+  if (startsWithPipe) cells.shift();
+  if (endsWithPipe) cells.pop();
+  return cells.length ? cells : null;
+}
+function getTableHeader(headerLine, separatorLine) {
+  if (separatorLine === undefined) return null;
+  const headers = splitTableRow(headerLine);
+  const separators = splitTableRow(separatorLine);
+  if (!headers || !separators || headers.length !== separators.length ||
+      !separators.every(cell => /^:?-+:?$/.test(cell))) return null;
+  const alignments = separators.map(cell => {
+    if (cell.startsWith(':') && cell.endsWith(':')) return 'center';
+    return cell.endsWith(':') ? 'right' : 'left';
+  });
+  return { headers, alignments };
+}
+function isTableBodyBlock(line) {
+  return /^\s*(?:#{1,6}\s|>|\x60\x60\x60|[-*+]\s|\d+\.\s)/.test(line);
+}
+function renderTable(headers, alignments, rows) {
+  const header = headers.map((cell, i) =>
+    `<th scope="col" class="table-align-${alignments[i]}">${renderInline(cell)}</th>`).join('');
+  const body = rows.map(row => '<tr>' + headers.map((_, i) =>
+    `<td class="table-align-${alignments[i]}">${renderInline(row[i] ?? '')}</td>`).join('') + '</tr>').join('');
+  return `<div class="table-scroll" tabindex="0" role="region" aria-label="表（横にスクロール可能）"><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function renderMarkdown(source) {
-  // デモ用軽量レンダラー：見出し、段落、強調、リスト、チェックリスト、引用、リンク、コードに対応。
+  // デモ用軽量レンダラー：見出し、段落、強調、リスト、チェックリスト、引用、リンク、コード、パイプ区切りの表に対応。
   // 生HTMLはエスケープします。完全なCommonMark互換ではありません。
   if (!source.trim()) return '<p class="empty">プレビューする文章がありません。</p>';
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -299,7 +348,8 @@ function renderMarkdown(source) {
   function openList(type) {
     if (listType !== type) { closeList(); out.push(`<${type}>`); listType = type; }
   }
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/^\s*```/.test(line)) {
       flushParagraph(); closeList(); closeQuote();
       if (inCode) { out.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`); codeLines = []; inCode = false; }
@@ -338,6 +388,21 @@ function renderMarkdown(source) {
       flushParagraph(); openList('ol'); out.push(`<li>${renderInline(match[1])}</li>`); continue;
     }
     closeList();
+    const table = getTableHeader(line, lines[i + 1]);
+    if (table) {
+      flushParagraph(); closeQuote();
+      const rows = [];
+      i++; // 区切り行を消費する。
+      while (i + 1 < lines.length && lines[i + 1].trim() && !isTableBodyBlock(lines[i + 1])) {
+        const row = splitTableRow(lines[i + 1]);
+        if (!row) break;
+        // 列数が足りない場合は空欄、余分な列は表示しない。
+        rows.push(row);
+        i++;
+      }
+      out.push(renderTable(table.headers, table.alignments, rows));
+      continue;
+    }
     paragraph.push(line);
   }
   flushParagraph(); closeList(); closeQuote();

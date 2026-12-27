@@ -1,4 +1,4 @@
-const CACHE_NAME = 'md-memo-v02-cache-1';
+const CACHE_NAME = 'md-memo-v03-cache-1';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png'
